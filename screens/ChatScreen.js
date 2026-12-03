@@ -2,9 +2,8 @@ import { Lato_400Regular, Lato_700Bold } from '@expo-google-fonts/lato';
 import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
 import { SpaceMono_400Regular } from '@expo-google-fonts/space-mono';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { prewarmVoice } from '../lib/voice';
 import { isProUser } from '../lib/purchases';
-import { speak, stopSpeaking, getVoiceAutoplay, pauseSpeaking, resumeSpeaking, subscribeVoiceState } from '../lib/voice';
+import { prewarmVoice, speak, stopSpeaking, getVoiceAutoplay, pauseSpeaking, resumeSpeaking, subscribeVoiceState } from '../lib/voice';
 import { useFonts } from 'expo-font';
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useRef, useState } from 'react';
@@ -495,20 +494,6 @@ export default function ChatScreen({ route, navigation }) {
       setIsLoading(false);
       setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 80);
     }
-  };
-
-  const getVoiceProfile = () => {
-    const profiles = {
-      sage:  { rate: 0.82, pitch: 0.95 }, // slow, warm, grounded
-      zen:   { rate: 0.78, pitch: 0.90 }, // very slow, calm, soft
-      spark: { rate: 1.10, pitch: 1.10 }, // fast, energetic, upbeat
-      cass:  { rate: 1.05, pitch: 1.15 }, // quick, breezy, unbothered
-    };
-    return profiles[soulId] ?? { rate: 0.9, pitch: 1.0 };
-  };
-
-
-  const toggleSpeak = (text) => {
   };
 
   if (!fontsLoaded) return null;

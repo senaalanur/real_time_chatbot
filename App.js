@@ -6,8 +6,8 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { supabase } from './lib/supabase';
-import { registerForPushNotifications, scheduleDailyReminder } from './lib/notifications';
-import { initPurchases, loginPurchases, logoutPurchases } from './lib/purchases';
+import { registerForPushNotifications, rescheduleForProChange, scheduleDailyReminder } from './lib/notifications';
+import { initPurchases, loginPurchases, logoutPurchases, onProStatusChange } from './lib/purchases';
 import * as Notifications from 'expo-notifications';
 import { navigationRef, navigateAndReset } from './lib/navigationRef';
 
@@ -123,6 +123,10 @@ export default function App() {
   // ── RevenueCat: configure once on mount ────────────────────────────────────
   useEffect(() => {
     initPurchases();
+    // Pro turned on/off: re-plan reminders so the custom time is applied or dropped
+    return onProStatusChange(() => {
+      rescheduleForProChange().catch((e) => console.warn('[LUMAID] reschedule failed:', e.message));
+    });
   }, []);
 
   // ── Deep link handler ──────────────────────────────────────────────────────

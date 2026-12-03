@@ -30,8 +30,7 @@ Deno.serve(async (req) => {
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    // Delete public data first
-    await adminClient.from('profiles').delete().eq('id', user.id);
+    // Related rows are removed by ON DELETE CASCADE foreign keys
 
     // Nuclear delete from auth.users
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id);

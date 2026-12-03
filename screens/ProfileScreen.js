@@ -473,7 +473,7 @@ export default function ProfileScreen({ navigation }) {
               <View style={[styles.settingsIcon, { backgroundColor: COLORS.accentDark + '15' }]}>
                 <Text style={styles.settingsEmoji}>✦</Text>
               </View>
-              <Text style={styles.settingsLabel}>Lumaid Pro</Text>
+              <Text style={styles.settingsLabel}>Manage Lumaid Pro</Text>
               <View style={styles.proBadge}>
                 <Text style={styles.proBadgeText}>ACTIVE</Text>
               </View>
