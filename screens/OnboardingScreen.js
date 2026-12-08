@@ -119,6 +119,11 @@ export default function OnboardingScreen() {
   const finish = async () => {
     const user = { name: name.trim(), soul: selectedSoul, createdAt: Date.now() };
     await AsyncStorage.setItem('lumaid_user', JSON.stringify(user));
+    try {
+      await supabase.auth.updateUser({
+        data: { lumaid_profile: { name: user.name, soul: user.soul, createdAt: user.createdAt } },
+      });
+    } catch (err) { console.log('[Onboarding] Profile sync skip:', err.message); }
     if (newsletterOptIn) {
       try {
         const { data: { user: authUser } } = await supabase.auth.getUser();

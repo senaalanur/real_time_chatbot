@@ -348,18 +348,13 @@ export default function ProfileScreen({ navigation }) {
             try {
               // Step 1: Get session token
               const { data: { session } } = await supabase.auth.getSession();
-              console.log('SESSION:', session ? 'exists' : 'NULL');
 
               if (session) {
                 // Step 2: Call edge function to delete from auth.users server-side
-                console.log('Calling edge function...');
-                const { data: fnData, error: fnError } = await supabase.functions.invoke('delete-user', {
+                const { error: fnError } = await supabase.functions.invoke('delete-user', {
                   headers: { Authorization: `Bearer ${session.access_token}` },
                 });
-                console.log('Edge fn response:', JSON.stringify(fnData), JSON.stringify(fnError));
                 if (fnError) throw new Error(fnError.message);
-              } else {
-                console.log('No session — skipping edge fn, wiping local only');
               }
             } catch (err) {
               console.warn('Delete account server error:', err.message);

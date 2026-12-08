@@ -85,6 +85,7 @@ export default function AuthScreen({ route }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading,         setLoading]         = useState(false);
   const [error,           setError]           = useState('');
+  const [needsVerify,    setNeedsVerify]     = useState(false);
   const [message,         setMessage]         = useState(
     route?.params?.emailVerified ? '✓ Email verified! Please sign in with your credentials.' : ''
   );
@@ -122,7 +123,7 @@ export default function AuthScreen({ route }) {
 
   const switchMode = (next) => {
     animateTransition(() => {
-      setMode(next); setError(''); setMessage('');
+      setMode(next); setError(''); setMessage(''); setNeedsVerify(false);
       setPassword(''); setConfirmPassword(''); setEmailTouched(false);
     });
   };
@@ -143,8 +144,27 @@ export default function AuthScreen({ route }) {
     } finally { setLoading(false); }
   };
 
+  const handleResend = async () => {
+    setError(''); setMessage(''); setLoading(true);
+    try {
+      const res = await fetch(`${BACKEND_URL}/auth/resend`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: sanitize(email) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not resend email');
+      setNeedsVerify(false);
+      setMessage('A new confirmation email is on its way. Check your inbox.');
+    } catch (err) {
+      setNeedsVerify(true);
+      setError(err.message || 'Could not resend email');
+    } finally { setLoading(false); }
+  };
+
   const handleAuth = async () => {
     setError(''); setMessage(''); setLoading(true);
+    setNeedsVerify(false);
     const cleanEmail    = sanitize(email);
     const cleanPassword = password;
     try {
@@ -191,13 +211,15 @@ export default function AuthScreen({ route }) {
 
         // Double-check email verification client-side
         const { data: { session: signInSession } } = await supabase.auth.getSession();
-        if (!signInSession?.user?.email_confirmed_at) {
+        if (!signInSession?.user?.email_confirmed_at || signInSession.user.app_metadata?.lumaid_email_verified === false) {
           await supabase.auth.signOut();
-          setError('Please confirm your email before signing in. Check your inbox.');
+          setNeedsVerify(true);
+          setError('Please confirm your email before signing in. Tap the link we sent, or resend it below.');
           return;
         }
       }
     } catch (err) {
+      if (/confirm|verif/i.test(err.message || '')) setNeedsVerify(true);
       setError(mapError(err.message));
     } finally {
       setLoading(false);
@@ -230,7 +252,7 @@ export default function AuthScreen({ route }) {
               <TextInput
                 style={[styles.input, { borderColor: emailBorderColor }]}
                 placeholder="you@example.com" placeholderTextColor={COLORS.muted}
-                value={email} onChangeText={(v) => { setEmail(v); setError(''); }}
+                value={email} onChangeText={(v) => { setEmail(v); setError(''); setNeedsVerify(false); }}
                 onBlur={() => setEmailTouched(true)}
                 autoCapitalize="none" keyboardType="email-address" autoCorrect={false}
               />
@@ -279,6 +301,11 @@ export default function AuthScreen({ route }) {
             )}
 
             {error   ? <View style={styles.errorBox}><Text style={styles.errorIcon}>⚠</Text><Text style={styles.errorText}>{error}</Text></View>   : null}
+            {needsVerify ? (
+              <TouchableOpacity onPress={handleResend} disabled={loading} style={{ alignSelf: 'center', paddingVertical: 8 }}>
+                <Text style={[styles.forgotLink, { fontSize: 13 }]}>Resend verification email</Text>
+              </TouchableOpacity>
+            ) : null}
             {message ? <View style={styles.successBox}><Text style={styles.successIcon}>✓</Text><Text style={styles.successText}>{message}</Text></View> : null}
 
             <TouchableOpacity

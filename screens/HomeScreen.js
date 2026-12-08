@@ -280,7 +280,16 @@ function HomeScreenInner({ navigation, route }) {
     setSoul(newSoul); setShowSoulPicker(false);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const userRaw = await AsyncStorage.getItem('lumaid_user');
-    if (userRaw) { const u = JSON.parse(userRaw); u.soul = newSoul.id; await AsyncStorage.setItem('lumaid_user', JSON.stringify(u)); }
+    if (userRaw) {
+      const u = JSON.parse(userRaw); u.soul = newSoul.id;
+      await AsyncStorage.setItem('lumaid_user', JSON.stringify(u));
+      try {
+        const { supabase } = require('../lib/supabase');
+        await supabase.auth.updateUser({
+          data: { lumaid_profile: { name: u.name, soul: u.soul, createdAt: u.createdAt } },
+        });
+      } catch (_) {}
+    }
     await refreshNotifications();
   };
 

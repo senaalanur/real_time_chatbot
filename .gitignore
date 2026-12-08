@@ -50,3 +50,6 @@ app-example
 *.bak
 *.pre-*
 .DS_Store
+
+# Supabase CLI local state
+supabase/.temp/

@@ -8,7 +8,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { supabase } from './lib/supabase';
 import { registerForPushNotifications, rescheduleForProChange, scheduleDailyReminder } from './lib/notifications';
 import { initPurchases, loginPurchases, logoutPurchases, onProStatusChange } from './lib/purchases';
-import * as Notifications from 'expo-notifications';
 import { navigationRef, navigateAndReset } from './lib/navigationRef';
 
 import AuthScreen from './screens/AuthScreen';
@@ -48,6 +47,55 @@ function resolveRoute(session, isOnboarded) {
   if (!isEmailVerified(session)) return 'Auth';
   if (!isOnboarded) return 'Onboarding';
   return 'Home';
+}
+
+// Removes everything that belongs to the signed-in user, so the next account
+// on this device never sees the previous account's data. Device-level settings
+// (reminder time, voice autoplay) are kept on purpose.
+async function clearUserLocalData() {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const userKeys = keys.filter(k =>
+      k === 'lumaid_user' ||
+      k === 'lumaid_stats' ||
+      k === 'lumaid_mood_history' ||
+      k === 'lumaid_today_mood' ||
+      k === 'lumaid_memory' ||
+      k.startsWith('lumaid_chat_')
+    );
+    if (userKeys.length > 0) await AsyncStorage.multiRemove(userKeys);
+  } catch (_) {}
+}
+
+// The local profile (name + character) lives on the device, and a copy is kept
+// in the user's Supabase metadata so returning users skip onboarding after a
+// sign-out or on a new device.
+async function hasLocalProfile(session) {
+  try {
+    const local = await AsyncStorage.getItem('lumaid_user');
+    const meta = session?.user?.user_metadata?.lumaid_profile;
+    if (local) {
+      if (!meta) {
+        // One-time backfill for accounts created before profiles were synced.
+        setTimeout(() => {
+          try {
+            const u = JSON.parse(local);
+            supabase.auth.updateUser({
+              data: { lumaid_profile: { name: u.name, soul: u.soul, createdAt: u.createdAt } },
+            }).catch(() => {});
+          } catch (_) {}
+        }, 0);
+      }
+      return true;
+    }
+    if (meta && meta.name && meta.soul) {
+      await AsyncStorage.setItem('lumaid_user', JSON.stringify({
+        name: meta.name, soul: meta.soul, createdAt: meta.createdAt || Date.now(),
+      }));
+      return true;
+    }
+  } catch (_) {}
+  return false;
 }
 
 async function clearStaleAuthStorage() {
@@ -254,8 +302,7 @@ export default function App() {
           return;
         }
 
-        const val = await AsyncStorage.getItem('lumaid_user');
-        setIsOnboarded(!!val);
+        setIsOnboarded(await hasLocalProfile(storedSession));
         setSession(storedSession);
       } catch (_) {
         await clearStaleAuthStorage();
@@ -296,6 +343,7 @@ export default function App() {
 
       if (event === 'SIGNED_OUT') {
         logoutPurchases();
+        await clearUserLocalData();
         setSession(null);
         setIsOnboarded(false);
         return;
@@ -303,6 +351,7 @@ export default function App() {
 
       if (event === 'TOKEN_REFRESHED' && !newSession) {
         await clearStaleAuthStorage();
+        await clearUserLocalData();
         setSession(null);
         setIsOnboarded(false);
         return;
@@ -318,8 +367,7 @@ export default function App() {
           setIsOnboarded(false);
           return;
         }
-        const val = await AsyncStorage.getItem('lumaid_user');
-        setIsOnboarded(!!val);
+        setIsOnboarded(await hasLocalProfile(newSession));
         setSession(newSession);
         loginPurchases(newSession.user.id);
       }
